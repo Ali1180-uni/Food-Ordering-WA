@@ -1,0 +1,100 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+const base = process.env.TEST_ORIGIN || "http://127.0.0.1:3100";
+const get = (path) =>
+  fetch(base + path, { headers: { "Accept-Encoding": "br" } });
+test("catalog pages are disjoint and contain the full sample menu", async () => {
+  const ids = new Set();
+  for (let i = 1; i <= 4; i++) {
+    const response = await get("/api/menu?page=" + i);
+    assert.equal(response.status, 200);
+    if (i === 1) assert.equal(response.headers.get("content-encoding"), "br");
+    const data = await response.json();
+    assert.equal(data.page, i);
+    for (const dish of data.items) {
+      assert.ok(dish.type && dish.price > 0 && dish.name);
+      ids.add(dish.id);
+    }
+  }
+  assert.equal(ids.size, 21);
+});
+test("category, search and validation", async () => {
+  const pizza = await (await get("/api/menu?category=Pizza")).json();
+  assert.equal(pizza.total, 2);
+  assert.ok(pizza.items.every((item) => item.type === "Pizza"));
+  const search = await (await get("/api/menu?q=RAMEN")).json();
+  assert.equal(search.total, 1);
+  assert.equal((await get("/api/menu?page=-1")).status, 400);
+});
+test("hero and menu images are WebP", async () => {
+  for (const file of ["hero", ...Array.from({ length: 21 }, (_, i) => i)]) {
+    const res = await get("/" + file + ".webp");
+    assert.equal(res.headers.get("content-type"), "image/webp");
+    assert.equal(
+      Buffer.from(await res.arrayBuffer()).toString("ascii", 8, 12),
+      "WEBP",
+    );
+  }
+});
+test("discounted prices are calculated in cents", async () => {
+  for (let page = 1; page <= 4; page++) {
+    const { items } = await (await get("/api/menu?page=" + page)).json();
+    for (const item of items) {
+      assert.ok(item.discount > 0 && item.discount < 100);
+      assert.equal(
+        item.saleCents,
+        Math.round(
+          (Math.round(item.original * 100) * (100 - item.discount)) / 100,
+        ),
+      );
+      assert.equal(item.price, item.saleCents / 100);
+    }
+  }
+});
+test("unauthenticated writes are rejected and unknown routes have a custom 404", async () => {
+  const response = await fetch(base + "/api/customer", {
+    method: "POST",
+    body: "{}",
+  });
+  assert.equal(response.status, 401);
+  const missing = await get("/missing-menu-page");
+  assert.equal(missing.status, 404);
+  assert.match(await missing.text(), /Off the menu/);
+});
+test("public browsing and authentication pages are available", async () => {
+  for (const path of [
+    "/",
+    "/menu",
+    "/bag",
+    "/login",
+    "/signup",
+    "/welcome.webp",
+  ]) {
+    const res = await get(path);
+    assert.equal(res.status, 200, path);
+    await res.arrayBuffer();
+  }
+});
+test("private routes send guests to login with their original destination", async () => {
+  for (const path of ["/buy", "/tracking", "/profile", "/orders", "/address"]) {
+    const res = await fetch(base + path, { redirect: "manual" });
+    assert.equal(res.status, 307, path);
+    const dest = new URL(res.headers.get("location"), base);
+    assert.equal(dest.pathname, "/login");
+    assert.equal(dest.searchParams.get("next"), path);
+  }
+});
+test("session endpoint requires same-origin requests and rejects invalid credentials", async () => {
+  const send = (origin, token) =>
+    fetch(base + "/api/session", {
+      method: "POST",
+      headers: {
+        origin,
+        "x-crave-session": "1",
+        ...(token ? { authorization: "Bearer " + token } : {}),
+      },
+    });
+  assert.equal((await send("https://example.com")).status, 403);
+  assert.equal((await send(base, "invalid")).status, 401);
+  assert.equal((await send(base)).status, 200);
+});
