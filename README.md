@@ -40,3 +40,9 @@ Run npm run build, then set PORT to 3100 and run npm start. Run npm test in a se
 
 The first six items render with the page. GET /api/menu accepts page, category and q. Search waits 300 ms and cancels stale requests. Public browse pages can use Redis for 300 seconds with catalog-versioned keys. Set REDIS_URL in .env.local to a Redis connection string, preferably rediss:// for remote services, and restart. Without Redis the API reads the bundled catalog directly. X-Menu-Cache reports HIT, MISS or BYPASS. Search strings, cart contents and account details are never cached in Redis.
 
+
+## Discounts and interaction states
+
+Each tuple in app/menu.ts contains category, dish name, original price and discount percentage. Use 0 for a full-price dish. The bag offer in app/features/cart/offer.ts is a sample extra 10% discount. It applies once to the subtotal after dish discounts. The API recalculates it in cents and checks the expected total. Adjust the offer configuration and rebuild to customize it.
+
+Cart edits and coupon selection update immediately. Profile saves and review submissions show pending changes, keeping the draft if the request fails. Checkout waits for confirmation before clearing the cart. Skeleton and transition styles in app/routes.css respect reduced motion.

@@ -22,7 +22,7 @@ export function Account({
   section: "profile" | "orders" | "address" | "tracking";
   enabled: boolean;
 }) {
-  const { user, data, status, remember } = useDetails(enabled);
+  const { user, data, status, remember } = useDetails(enabled, section);
   const [name, setName] = useState(""),
     [address, change] = useState(""),
     [note, say] = useState(""),
@@ -77,7 +77,7 @@ export function Account({
                 const profile = { name: name.trim(), address: address.trim() };
                 showPreview(profile);
                 say("");
-                if (enabled) await customer("save", profile);
+                if (enabled) await customer("save", { section, ...profile });
                 else remember({ ...data, profile });
                 say("Saved successfully.");
               } catch {
@@ -210,6 +210,7 @@ export function Account({
             <button
               onClick={async () => {
                 try {
+                  sessionStorage.removeItem("crave:demo:" + user?.uid);
                   await syncCookie(null);
                   await auth?.signOut();
                   location.replace("/");

@@ -8,3 +8,5 @@ next-env.d.ts
 .local-data/
 *service-account*.json
 *firebase-adminsdk*.json
+application_default_credentials.json
+serviceAccount*.json

@@ -4,7 +4,12 @@ import { auth } from "../../auth";
 import { useEffect, useState, createContext, useContext } from "react";
 import type { User } from "firebase/auth";
 import { usePathname } from "next/navigation";
-type Identity = { user: User | null; ready: boolean; error: string };
+type Identity = {
+  moderator?: boolean;
+  user: User | null;
+  ready: boolean;
+  error: string;
+};
 const Context = createContext<Identity>({
   user: null,
   ready: false,
@@ -21,6 +26,7 @@ export async function syncCookie(user: User | null) {
     },
   });
   if (!res.ok) throw Error("Session verification failed.");
+  return (await res.json()).moderator === true;
 }
 export function IdentityProvider({ children }: { children: React.ReactNode }) {
   const [identity, set] = useState<Identity>({
@@ -39,8 +45,8 @@ export function IdentityProvider({ children }: { children: React.ReactNode }) {
       queue = queue.then(async () => {
         if (!live) return;
         try {
-          await syncCookie(user);
-          if (live) set({ user, ready: true, error: "" });
+          const moderator = await syncCookie(user);
+          if (live) set({ user, moderator, ready: true, error: "" });
         } catch {
           if (live)
             set({

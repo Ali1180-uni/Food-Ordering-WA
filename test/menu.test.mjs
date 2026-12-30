@@ -98,3 +98,24 @@ test("session endpoint requires same-origin requests and rejects invalid credent
   assert.equal((await send(base, "invalid")).status, 401);
   assert.equal((await send(base)).status, 200);
 });
+test("extra discount applies once, rounds to cents and ignores unknown codes", async () => {
+  const { priceWithOffer } = await import("../app/features/cart/offer.ts");
+  assert.deepEqual(priceWithOffer(1272, "CRAVE10"), {
+    savings: 127,
+    cents: 1145,
+  });
+  assert.deepEqual(priceWithOffer(1275, "CRAVE10"), {
+    savings: 128,
+    cents: 1147,
+  });
+  assert.deepEqual(priceWithOffer(1272, "EXPIRED"), {
+    savings: 0,
+    cents: 1272,
+  });
+  assert.deepEqual(priceWithOffer(0, "CRAVE10"), { savings: 0, cents: 0 });
+});
+test("unmatched menu searches return an empty result", async () => {
+  const result = await (await get("/api/menu?q=no-matching-dish")).json();
+  assert.equal(result.total, 0);
+  assert.deepEqual(result.items, []);
+});

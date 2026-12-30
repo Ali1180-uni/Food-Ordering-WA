@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Skeleton } from "./components/Loading";
 import { auth } from "./auth";
+import { useIdentity } from "./features/auth/session";
 import { Star } from "lucide-react";
 
 export async function customer(action: string, fields: object = {}) {
@@ -19,7 +20,7 @@ export async function customer(action: string, fields: object = {}) {
   if (!res.ok) throw Error(data.error);
   return data;
 }
-type Review = { stars: number; comment: string; updated: number };
+type Review = { key?: string; stars: number; comment: string; updated: number };
 export function Reviews({
   id,
   name,
@@ -33,6 +34,7 @@ export function Reviews({
   signed: boolean;
   login: () => void;
 }) {
+  const { moderator } = useIdentity();
   const [pending, preview] = useState<Review | null>(null),
     [loading, setLoading] = useState(enabled);
   const [rows, setRows] = useState<Review[]>([]),
@@ -44,11 +46,13 @@ export function Reviews({
   useEffect(() => {
     if (!enabled) return;
     const ctrl = new AbortController();
-    fetch("/api/customer?dish=" + id, { signal: ctrl.signal })
-      .then((r) => {
-        if (!r.ok) throw Error();
-        return r.json();
-      })
+    const list = moderator
+      ? customer("moderate", { id })
+      : fetch("/api/customer?dish=" + id, { signal: ctrl.signal }).then((r) => {
+          if (!r.ok) throw Error();
+          return r.json();
+        });
+    list
       .then((data) => {
         if (!ctrl.signal.aborted) {
           setRows(data);
@@ -62,7 +66,7 @@ export function Reviews({
         if (!ctrl.signal.aborted) setLoading(false);
       });
     return () => ctrl.abort();
-  }, [id, enabled, version]);
+  }, [id, enabled, version, moderator]);
   return (
     <>
       <h2>{name}</h2>
@@ -154,6 +158,27 @@ export function Reviews({
           {new Date(r.updated).toLocaleDateString()}
           <br />
           {r.comment}
+          {moderator && r.key && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={async () => {
+                if (!window.confirm("Permanently remove this review?")) return;
+                setBusy(true);
+                try {
+                  await customer("removeReview", { id, key: r.key });
+                  reload((v) => v + 1);
+                  say("Review removed.");
+                } catch {
+                  say("Removal failed. Please retry.");
+                } finally {
+                  setBusy(false);
+                }
+              }}
+            >
+              Remove review
+            </button>
+          )}
         </p>
       ))}
     </>

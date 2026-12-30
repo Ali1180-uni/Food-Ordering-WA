@@ -111,6 +111,7 @@ export function Checkout({
   const { data, remember, status } = useDetails(enabled);
   const [address, change] = useState(""),
     [error, say] = useState("");
+  const attempt = useRef({ fingerprint: "", requestId: "" });
   const modal = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     if (data.profile.address) change((a) => a || data.profile.address || "");
@@ -120,9 +121,18 @@ export function Checkout({
     setSaving(true);
     say("");
     try {
-      if (enabled)
-        await customer("order", { code, cart, address, expected: cents });
-      else
+      if (enabled) {
+        const fingerprint = JSON.stringify([cart, code, address, cents]);
+        if (attempt.current.fingerprint !== fingerprint)
+          attempt.current = { fingerprint, requestId: crypto.randomUUID() };
+        await customer("order", {
+          code,
+          cart,
+          address,
+          expected: cents,
+          requestId: attempt.current.requestId,
+        });
+      } else
         remember({
           ...data,
           orders: [

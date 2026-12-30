@@ -1,14 +1,13 @@
-import { NextResponse } from "next/server";
-import { verify, sessionKey } from "../../server/session";
-export async function POST(req: Request) {
-  const origin = req.headers.get("origin");
-  if (
-    !origin ||
-    !/^https?:\/\//.test(origin) ||
-    req.headers.get("host") !== origin.split("://")[1] ||
-    req.headers.get("x-crave-session") !== "1"
-  )
-    return new Response(null, { status: 403 });
+import { NextRequest, NextResponse } from "next/server";
+import { verify, ensureProfile } from "../../server/firebase";
+import { sessionKey } from "../../server/session";
+import { roleFor, sessionOrigin, requestLimit } from "../../server/policy";
+export async function POST(req: NextRequest) {
+  const limited = requestLimit(req, "session", 40);
+  if (limited) return limited;
+  const origin = sessionOrigin(req);
+  if (!origin) return new Response(null, { status: 403 });
+  let moderator = false;
   const value = req.headers.get("authorization");
   let token = "",
     maxAge = 0;
@@ -18,17 +17,31 @@ export async function POST(req: Request) {
     token = value.slice(7);
     const identity = await verify(token).catch(() => null);
     if (!identity) return new Response(null, { status: 401 });
+    moderator = roleFor(identity.uid) === "moderator";
+    if (
+      process.env.FIRESTORE_ENABLED === "true" &&
+      req.cookies.get(sessionKey)?.value !== token
+    ) {
+      try {
+        await ensureProfile(identity);
+      } catch {
+        return NextResponse.json(
+          { error: "Profile storage unavailable." },
+          { status: 503 },
+        );
+      }
+    }
     maxAge = identity.exp - Math.ceil(Date.now() / 1000);
     if (maxAge <= 0) return new Response(null, { status: 401 });
   }
   const res = NextResponse.json(
-    { ok: true },
+    { ok: true, moderator },
     { headers: { "Cache-Control": "no-store" } },
   );
   res.cookies.set(sessionKey, token, {
     path: "/",
     httpOnly: true,
-    secure: origin.startsWith("https:"),
+    secure: origin.secure,
     sameSite: "lax",
     maxAge,
   });

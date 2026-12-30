@@ -1,3 +1,4 @@
+import { requestLimit } from "../../server/policy";
 import Redis from "ioredis";
 import { createHash } from "node:crypto";
 import { list, categories, dishes } from "../../catalog";
@@ -23,6 +24,8 @@ function cache() {
   return client;
 }
 export async function GET(request: Request) {
+  const limited = requestLimit(request, "menu", 120);
+  if (limited) return limited;
   const params = new URL(request.url).searchParams;
   const q = (params.get("q") || "").trim().toLowerCase();
   const category = params.get("category") || "";

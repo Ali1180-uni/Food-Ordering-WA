@@ -9,7 +9,7 @@ export type Order = {
   items: { name: string; quantity: number }[];
 };
 type Data = { profile: { address?: string; name?: string }; orders: Order[] };
-export function useDetails(enabled: boolean) {
+export function useDetails(enabled: boolean, section = "checkout") {
   const { user } = useIdentity();
   const [data, set] = useState<Data>({ profile: {}, orders: [] });
   const [status, say] = useState("Loading…");
@@ -20,7 +20,7 @@ export function useDetails(enabled: boolean) {
     async function load() {
       try {
         const value = enabled
-          ? await customer("profile")
+          ? await customer("profile", { section })
           : JSON.parse(sessionStorage.getItem(key) || "null");
         if (live) {
           if (value) set(value);
@@ -34,7 +34,7 @@ export function useDetails(enabled: boolean) {
     return () => {
       live = false;
     };
-  }, [user, enabled, key]);
+  }, [user, enabled, key, section]);
   function remember(next: Data) {
     sessionStorage.setItem(key, JSON.stringify(next));
     set(next);
