@@ -1,14 +1,15 @@
 "use client";
 import { createContext, useContext, useEffect, useState } from "react";
-import { offer, priceWithOffer } from "./offer";
+import { priceWithOffer } from "./offer";
 import { Plus, Minus, ShoppingCart } from "lucide-react";
 import type { dishes } from "../../catalog";
-type Product = Pick<
+type Coupons = { code: string; percent: number }[];
+type Product = { hidden: boolean } & Pick<
   (typeof dishes)[number],
   "name" | "saleCents" | "original" | "discount"
 >;
 const key = "crave:bag:v2";
-function useBasket(known: Product[]) {
+function useBasket(known: Product[], coupons: Coupons) {
   const [selected, select] = useState(0),
     [ready, setReady] = useState(false);
   const [cart, setCart] = useState<number[]>(() => known.map(() => 0));
@@ -22,12 +23,10 @@ function useBasket(known: Product[]) {
         data.length === known.length &&
         data.every((n) => Number.isInteger(n) && n >= 0 && n <= 99)
       ) {
-        setCart(data);
-        if (
-          data.some(Boolean) &&
-          sessionStorage.getItem(key + ":offer") === offer.code
-        )
-          setCode(offer.code);
+        setCart(data.map((n, i) => (known[i].hidden ? 0 : n)));
+        const saved = sessionStorage.getItem(key + ":offer") || "";
+        if (data.some(Boolean) && coupons.some((c) => c.code === saved))
+          setCode(saved);
       }
     } catch {}
     setReady(true);
@@ -46,7 +45,7 @@ function useBasket(known: Product[]) {
     (sum, n, i) => sum + (n ? n * known[i].saleCents : 0),
     0,
   );
-  const { cents, savings } = priceWithOffer(subtotal, code);
+  const { cents, savings } = priceWithOffer(subtotal, code, coupons);
   useEffect(() => {
     if (ready && !count) setCode("");
   }, [ready, count]);
@@ -58,7 +57,7 @@ function useBasket(known: Product[]) {
     ) / 100;
   const active = cart[selected] ? selected : cart.findIndex(Boolean);
   function update(i: number, d: number) {
-    if (saving) return;
+    if (saving || known[i].hidden) return;
     select(i);
     setCart((old) =>
       old.map((v, j) => (j === i ? Math.min(99, Math.max(0, v + d)) : v)),
@@ -101,8 +100,9 @@ function useBasket(known: Product[]) {
     code,
     savings,
     subtotal,
-    toggleOffer: () => {
-      if (!saving) setCode(code ? "" : offer.code);
+    coupons,
+    toggleOffer: (selected: string) => {
+      if (!saving) setCode(code === selected ? "" : selected);
     },
     known,
     ready,
@@ -129,12 +129,14 @@ function useBasket(known: Product[]) {
 const Cart = createContext<ReturnType<typeof useBasket> | null>(null);
 export function BasketProvider({
   known,
+  coupons,
   children,
 }: {
   known: Product[];
+  coupons: Coupons;
   children: React.ReactNode;
 }) {
-  const state = useBasket(known);
+  const state = useBasket(known, coupons);
   return <Cart.Provider value={state}>{children}</Cart.Provider>;
 }
 export function useCart() {

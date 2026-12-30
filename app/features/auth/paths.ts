@@ -7,9 +7,16 @@ export const destinations = [
   "/address",
   "/tracking",
   "/orders",
+  "/admin",
 ];
 export function safePath(path: string) {
-  return destinations.includes(path) || /^\/menu\?review=\d{1,4}$/.test(path)
+  return destinations.some((from) =>
+    ["/address", "/profile"].some(
+      (pathname) => path === pathname + "?from=" + encodeURIComponent(from),
+    ),
+  ) ||
+    destinations.includes(path) ||
+    /^\/menu\?review=\d{1,4}$/.test(path)
     ? path
     : "/profile";
 }

@@ -1,6 +1,6 @@
 "use client";
 import { useCart } from "./basket";
-import { offer } from "./offer";
+
 import { BadgePercent, Plus, TicketPercent } from "lucide-react";
 import { money } from "../../restaurant";
 import { asset } from "../../asset";
@@ -8,6 +8,7 @@ import type { extras as suggestions } from "../../catalog";
 export default function Summary({ extras }: { extras: typeof suggestions }) {
   const {
     code,
+    coupons,
     subtotal,
     savings,
     toggleOffer,
@@ -19,6 +20,9 @@ export default function Summary({ extras }: { extras: typeof suggestions }) {
     update,
     controls,
   } = useCart();
+  extras = extras
+    .filter((d) => !known[d.id].hidden)
+    .map((d) => ({ ...d, ...known[d.id], price: known[d.id].saleCents / 100 }));
   return (
     <>
       {cart.map(
@@ -38,20 +42,23 @@ export default function Summary({ extras }: { extras: typeof suggestions }) {
             </div>
           ),
       )}
-      <button
-        disabled={saving}
-        type="button"
-        className="coupon"
-        aria-pressed={!!code}
-        onClick={toggleOffer}
-      >
-        <TicketPercent size={22} />
-        <span>
-          {offer.code}
-          <small>Extra {offer.percent}% off your bag</small>
-        </span>
-        <b>{code ? "Remove" : "Apply"}</b>
-      </button>
+      {coupons.map((offer) => (
+        <button
+          key={offer.code}
+          disabled={saving}
+          type="button"
+          className="coupon"
+          aria-pressed={code === offer.code}
+          onClick={() => toggleOffer(offer.code)}
+        >
+          <TicketPercent size={22} />
+          <span>
+            {offer.code}
+            <small>Extra {offer.percent}% off your bag</small>
+          </span>
+          <b>{code === offer.code ? "Remove" : "Apply"}</b>
+        </button>
+      ))}
       <div className="receipt" aria-live="polite">
         <div>
           Subtotal <span>{money(original)}</span>

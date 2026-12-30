@@ -1,12 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verify, ensureProfile } from "../../server/firebase";
 import { sessionKey } from "../../server/session";
-import { roleFor, sessionOrigin, requestLimit } from "../../server/policy";
+import {
+  isAdmin,
+  roleFor,
+  sessionOrigin,
+  requestLimit,
+} from "../../server/policy";
 export async function POST(req: NextRequest) {
   const limited = requestLimit(req, "session", 40);
   if (limited) return limited;
   const origin = sessionOrigin(req);
   if (!origin) return new Response(null, { status: 403 });
+  let admin = false;
   let moderator = false;
   const value = req.headers.get("authorization");
   let token = "",
@@ -17,6 +23,7 @@ export async function POST(req: NextRequest) {
     token = value.slice(7);
     const identity = await verify(token).catch(() => null);
     if (!identity) return new Response(null, { status: 401 });
+    admin = isAdmin(identity.uid);
     moderator = roleFor(identity.uid) === "moderator";
     if (
       process.env.FIRESTORE_ENABLED === "true" &&
@@ -35,7 +42,7 @@ export async function POST(req: NextRequest) {
     if (maxAge <= 0) return new Response(null, { status: 401 });
   }
   const res = NextResponse.json(
-    { ok: true, moderator },
+    { ok: true, moderator, admin },
     { headers: { "Cache-Control": "no-store" } },
   );
   res.cookies.set(sessionKey, token, {

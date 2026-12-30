@@ -1,3 +1,4 @@
+import { manage } from "../app/server/admin.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FirestoreServer } from "@firestore-emulator/server";
@@ -86,12 +87,25 @@ test(
     const a = (body) => handleCustomer("a", body);
     try {
       await ensureProfile({ uid: "a", name: "Alice" });
+      const pin = { lat: 33.683246, lng: 73.051926 };
+      assert.equal(
+        (
+          await a({
+            action: "save",
+            section: "address",
+            address: "Test street",
+            pin: { lat: 91, lng: 0 },
+          })
+        ).status,
+        400,
+      );
       await ensureProfile({ uid: "b", name: "Bob" });
       assert.equal(
         (
           await a({
             action: "save",
             section: "address",
+            pin,
             address: "Unit 5, O'Brien Street",
           })
         ).status,
@@ -105,6 +119,7 @@ test(
       const first = await (await a({ action: "profile" })).json();
       assert.deepEqual(first.profile, {
         name: "Ali",
+        pin,
         address: "Unit 5, O'Brien Street",
       });
       assert.equal(
@@ -146,6 +161,7 @@ test(
       const order = {
         action: "order",
         cart: dishes.map((d) => (d.id === 0 ? 1 : 0)),
+        pin,
         address: "Example address",
         expected: 1145,
         code: "CRAVE10",
@@ -158,6 +174,11 @@ test(
         await a({ action: "profile", section: "orders" })
       ).json();
       assert.equal(own.orders.length, 1);
+      assert.deepEqual(own.orders[0].pin, pin);
+      assert.equal(
+        (await a({ ...order, pin: { lat: 0, lng: 0 } })).status,
+        409,
+      );
       assert.equal(own.orders[0].total, 1145);
       const other = await (
         await handleCustomer("b", {
@@ -167,6 +188,71 @@ test(
         })
       ).json();
       assert.deepEqual(other.orders, []);
+      process.env.ADMIN_UIDS = "manager";
+      const admin = async (body) => manage("manager", body);
+      assert.equal(
+        (await manage("a", { action: "load", admin: true })).status,
+        403,
+      );
+      const dashboard = await (await admin({ action: "load" })).json();
+      assert.equal(dashboard.orders.length, 1);
+      const id = dashboard.orders[0].id;
+      assert.equal(
+        (await admin({ action: "status", id, status: "delivered" })).status,
+        400,
+      );
+      for (const status of ["preparing", "dispatched", "delivered"])
+        assert.equal(
+          (await admin({ action: "status", id, status })).status,
+          200,
+        );
+      assert.match(
+        (await (await a({ action: "alerts" })).json())[0].message,
+        /delivered/,
+      );
+      assert.equal(
+        (await admin({ action: "coupon", code: "SAVE20", percent: 20 })).status,
+        200,
+      );
+      assert.equal(
+        (
+          await admin({
+            action: "item",
+            id: 0,
+            original: 10,
+            name: "Special",
+            discount: 25,
+            hidden: false,
+          })
+        ).status,
+        200,
+      );
+      assert.equal(
+        (
+          await a({
+            ...order,
+            requestId: randomUUID(),
+            code: "SAVE20",
+            expected: 600,
+          })
+        ).status,
+        200,
+      );
+      assert.equal(
+        (await admin({ action: "block", id: "b", blocked: true })).status,
+        200,
+      );
+      assert.equal(
+        (await (await admin({ action: "load" })).json()).users.find(
+          (u) => u.id === "b",
+        ).blocked,
+        true,
+      );
+      assert.equal(
+        (await admin({ action: "block", id: "manager", blocked: true })).status,
+        400,
+      );
+
       assert.deepEqual(other.profile, { name: "Bob", address: "" });
     } finally {
       await Promise.all(getApps().map((app) => deleteApp(app)));

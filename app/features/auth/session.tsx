@@ -5,6 +5,7 @@ import { useEffect, useState, createContext, useContext } from "react";
 import type { User } from "firebase/auth";
 import { usePathname } from "next/navigation";
 type Identity = {
+  admin?: boolean;
   moderator?: boolean;
   user: User | null;
   ready: boolean;
@@ -26,7 +27,8 @@ export async function syncCookie(user: User | null) {
     },
   });
   if (!res.ok) throw Error("Session verification failed.");
-  return (await res.json()).moderator === true;
+  const info = await res.json();
+  return { moderator: info.moderator === true, admin: info.admin === true };
 }
 export function IdentityProvider({ children }: { children: React.ReactNode }) {
   const [identity, set] = useState<Identity>({
@@ -45,8 +47,8 @@ export function IdentityProvider({ children }: { children: React.ReactNode }) {
       queue = queue.then(async () => {
         if (!live) return;
         try {
-          const moderator = await syncCookie(user);
-          if (live) set({ user, moderator, ready: true, error: "" });
+          const roles = await syncCookie(user);
+          if (live) set({ user, ...roles, ready: true, error: "" });
         } catch {
           if (live)
             set({
@@ -80,7 +82,9 @@ export function PrivateView({
   const path = usePathname();
   useEffect(() => {
     if (ready && user?.uid !== uid)
-      window.location.replace("/login?next=" + encodeURIComponent(path));
+      window.location.replace(
+        "/login?next=" + encodeURIComponent(path + window.location.search),
+      );
   }, [user, ready, uid, path]);
   return ready && user?.uid === uid ? (
     <>{children}</>

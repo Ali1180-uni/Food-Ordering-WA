@@ -1,4 +1,5 @@
 "use client";
+import Alerts from "./Alerts";
 import { useRef } from "react";
 import { usePathname } from "next/navigation";
 import {
@@ -16,9 +17,9 @@ import {
 import { restaurant } from "../restaurant";
 import { useCart } from "../features/cart/basket";
 import { useIdentity } from "../features/auth/session";
-export default function Navigation() {
+export default function Navigation({ enabled }: { enabled: boolean }) {
   const { count } = useCart();
-  const { user } = useIdentity();
+  const { user, admin } = useIdentity();
   const path = usePathname();
   const drawer = useRef<HTMLDialogElement>(null);
   if (path === "/login" || path === "/signup") return null;
@@ -36,7 +37,10 @@ export default function Navigation() {
             <ChefHat size={36} />
             {restaurant.name}
           </a>
-          <a className="location" href="/address">
+          <a
+            className="location"
+            href={"/address?from=" + encodeURIComponent(path)}
+          >
             <MapPin size={19} />
             Delivery address
           </a>
@@ -60,7 +64,10 @@ export default function Navigation() {
             <ShoppingBag />
             <b>{count}</b>
           </a>
-          <a className="primary" href={user ? "/profile" : "/login"}>
+          <a
+            className="primary"
+            href={user ? "/profile?from=" + encodeURIComponent(path) : "/login"}
+          >
             <UserRound size={18} />
             {user ? "Account" : "Sign in"}
           </a>
@@ -76,6 +83,13 @@ export default function Navigation() {
         </button>
         <div className="flex flex-col gap-2">
           <h2>{restaurant.name}</h2>
+          {admin && (
+            <a href="/admin">
+              <ChefHat />
+              Restaurant admin
+            </a>
+          )}
+          {user && <Alerts key={user.uid} uid={user.uid} enabled={enabled} />}
           <a href="/">
             <House />
             Home
@@ -88,11 +102,11 @@ export default function Navigation() {
             <ShoppingBag />
             My bag ({count})
           </a>
-          <a href="/profile">
+          <a href={"/profile?from=" + encodeURIComponent(path)}>
             <UserRound />
             Profile
           </a>
-          <a href="/address">
+          <a href={"/address?from=" + encodeURIComponent(path)}>
             <MapPin />
             Address
           </a>

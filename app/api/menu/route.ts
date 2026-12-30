@@ -1,3 +1,4 @@
+import { store } from "../../server/store";
 import { requestLimit } from "../../server/policy";
 import Redis from "ioredis";
 import { createHash } from "node:crypto";
@@ -41,12 +42,22 @@ export async function GET(request: Request) {
   // Only cache bounded, public browse pages. Never store free-text searches.
   const redis =
     !q && page <= Math.ceil(dishes.length / 6) ? cache() : undefined;
-  const key = ["menu", version, category, page].join(":");
+  const { products } = await store();
+  const key = [
+    "menu",
+    createHash("sha256").update(JSON.stringify(products)).digest("hex"),
+    version,
+    category,
+    page,
+  ].join(":");
   const reply = (data: unknown, status: string) =>
     Response.json(data, {
       headers: {
         "X-Menu-Cache": status,
-        "Cache-Control": q ? "private, no-store" : "public, max-age=30",
+        "Cache-Control":
+          q || process.env.FIRESTORE_ENABLED === "true"
+            ? "private, no-store"
+            : "public, max-age=30",
       },
     });
   if (redis)
@@ -56,7 +67,12 @@ export async function GET(request: Request) {
     } catch {
       retryAfter = Date.now() + 30000;
     }
-  const data = list(q, category, page);
+  const data = list(
+    q,
+    category,
+    page,
+    products.filter((p) => !p.hidden),
+  );
   if (redis && retryAfter < Date.now())
     try {
       await redis.set(key, JSON.stringify(data), "EX", 300);

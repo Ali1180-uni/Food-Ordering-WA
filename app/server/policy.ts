@@ -1,9 +1,19 @@
+export function isAdmin(uid: string) {
+  return (
+    !!uid &&
+    (process.env.ADMIN_UIDS || "")
+      .split(",")
+      .map((id) => id.trim())
+      .includes(uid)
+  );
+}
 // Server-only. No role or document path is accepted from the browser.
 export function roleFor(
   uid: string,
   moderators = process.env.REVIEW_MODERATOR_UIDS || "",
 ) {
   if (!uid) return "guest";
+  if (isAdmin(uid)) return "moderator";
   return moderators
     .split(",")
     .map((v) => v.trim())
@@ -13,7 +23,8 @@ export function roleFor(
 }
 export function allowed(role: ReturnType<typeof roleFor>, action: string) {
   if (role === "guest") return false;
-  if (["profile", "save", "review", "order"].includes(action)) return true;
+  if (["alerts", "profile", "save", "review", "order"].includes(action))
+    return true;
   return role === "moderator" && ["moderate", "removeReview"].includes(action);
 }
 export function sessionOrigin(

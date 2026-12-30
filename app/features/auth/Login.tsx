@@ -108,7 +108,8 @@ export function Login({ signup, next }: { signup: boolean; next: string }) {
             disabled={!ready || busy || !auth}
             onClick={() => submit()}
           >
-            <b aria-hidden>G</b>Continue with Google
+            <img src="/google.svg" width="20" height="20" alt="" />
+            Continue with Google
           </button>
           <div className="divider">or</div>
           <form

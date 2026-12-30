@@ -1,6 +1,7 @@
+import { store } from "./store";
 import { restaurantRoot } from "./firebase";
 import { allowed, roleFor, throttle } from "./policy";
-import { offer, priceWithOffer } from "../features/cart/offer";
+import { priceWithOffer } from "../features/cart/offer";
 import { restaurant } from "../restaurant";
 import { dishes } from "../catalog";
 const reply = (value: unknown, status = 200) =>
@@ -59,6 +60,20 @@ export async function handleCustomer(
   const user = root.collection("users").doc(uid);
   const addressRef = user.collection("addresses").doc("default");
   const updated = Date.now();
+  const raw = body.pin as { lat?: unknown; lng?: unknown } | undefined;
+  if (
+    raw !== undefined &&
+    (!raw ||
+      typeof raw.lat !== "number" ||
+      typeof raw.lng !== "number" ||
+      !Number.isFinite(raw.lat) ||
+      !Number.isFinite(raw.lng) ||
+      Math.abs(raw.lat) > 90 ||
+      Math.abs(raw.lng) > 180)
+  )
+    return invalid();
+  const pin = raw ? { lat: raw.lat, lng: raw.lng } : undefined;
+  const locationFields = pin ? { pin } : {};
   try {
     switch (body.action) {
       case "moderate": {
@@ -84,6 +99,14 @@ export async function handleCustomer(
           .delete();
         return reply({ ok: true });
       }
+      case "alerts": {
+        const rows = await user
+          .collection("notifications")
+          .orderBy("updated", "desc")
+          .limit(5)
+          .get();
+        return reply(rows.docs.map((d) => d.data()));
+      }
       case "profile": {
         const [profile, address] = await root.firestore.getAll(
           user,
@@ -99,12 +122,14 @@ export async function handleCustomer(
                 .limit(amount)
                 .get()
             ).docs.map((d) => {
-              const { updated, total, address, items } = d.data();
-              return { updated, total, address, items };
+              const { updated, total, address, items, pin, status, statusAt } =
+                d.data();
+              return { updated, total, address, items, pin, status, statusAt };
             })
           : [];
         return reply({
           profile: {
+            pin: address.get("pin"),
             name: profile.get("name") || "",
             address: address.get("line") ?? profile.get("address") ?? "",
           },
@@ -119,7 +144,11 @@ export async function handleCustomer(
             body.address.length > 240
           )
             return invalid();
-          await addressRef.set({ line: body.address.trim(), updated });
+          await addressRef.set({
+            line: body.address.trim(),
+            ...locationFields,
+            updated,
+          });
         } else if (body.section === "profile") {
           if (
             typeof body.name !== "string" ||
@@ -163,7 +192,9 @@ export async function handleCustomer(
           !cart.every((n) => Number.isInteger(n) && n >= 0 && n <= 99)
         )
           return invalid();
-        const items = dishes.flatMap(
+        const { products, coupons } = await store();
+        if (products.some((d) => d.hidden && cart[d.id])) return invalid();
+        const items = products.flatMap(
           ({ id, name, original, saleCents, discount }) =>
             cart[id]
               ? [
@@ -184,8 +215,14 @@ export async function handleCustomer(
           0,
         );
         const code = body.code ?? "";
-        if (code !== "" && code !== offer.code) return invalid();
-        const { cents: total, savings } = priceWithOffer(subtotal, code);
+        if (typeof code !== "string") return invalid();
+        if (code !== "" && !coupons.some((c) => c.code === code))
+          return invalid();
+        const { cents: total, savings } = priceWithOffer(
+          subtotal,
+          code,
+          coupons,
+        );
         if (total !== body.expected)
           return reply(
             { error: "Prices changed. Refresh before ordering." },
@@ -198,8 +235,10 @@ export async function handleCustomer(
           return invalid();
         const order = user.collection("orders").doc(body.requestId);
         try {
-          await order.create({
-            status: "demo",
+          const record = {
+            status: "pending",
+            statusAt: updated,
+            ...locationFields,
             code,
             savings,
             subtotal,
@@ -208,13 +247,24 @@ export async function handleCustomer(
             address: address.trim(),
             total,
             updated,
+          };
+          const batch = root.firestore.batch(),
+            entry = root.collection("orderQueue").doc();
+          batch.create(order, record);
+          batch.create(entry, { ...record, owner: uid, orderId: order.id });
+          batch.create(user.collection("notifications").doc(entry.id), {
+            message: "Order " + order.id.slice(0, 6) + " received",
+            updated,
           });
+          await batch.commit();
         } catch (e) {
           if ((e as { code?: number }).code !== 6) throw e;
           const existing = (await order.get()).data();
           if (
             !existing ||
             existing.total !== total ||
+            existing.pin?.lat !== pin?.lat ||
+            existing.pin?.lng !== pin?.lng ||
             existing.address !== address.trim() ||
             existing.code !== code ||
             existing.items.length !== items.length ||

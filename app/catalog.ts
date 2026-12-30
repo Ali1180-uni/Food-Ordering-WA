@@ -16,8 +16,8 @@ export const extras = [18, 7, 15, 3, 16, 6].map((id) => dishes[id]);
 export const categories = menu.flatMap(([name], id) =>
   menu.findIndex(([type]) => type === name) === id ? [{ name, id }] : [],
 );
-export function list(q = "", category = "", page = 1) {
-  const found = dishes.filter(
+export function list(q = "", category = "", page = 1, products = dishes) {
+  const found = products.filter(
     ({ type, name }) =>
       (!category || category === type) &&
       (type + " " + name).toLowerCase().includes(q.toLowerCase().trim()),

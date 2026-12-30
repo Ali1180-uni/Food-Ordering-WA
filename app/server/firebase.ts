@@ -16,6 +16,16 @@ export async function verify(token: string) {
     /^__.*__$/.test(identity.uid)
   )
     throw Error("Invalid customer");
+  if (
+    process.env.FIRESTORE_ENABLED === "true" &&
+    (
+      await restaurantRoot()
+        .collection("users")
+        .doc(encodeURIComponent(identity.uid))
+        .get()
+    ).get("blocked") === true
+  )
+    throw Error("Account blocked");
   return identity;
 }
 export function restaurantRoot() {

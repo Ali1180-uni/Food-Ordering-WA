@@ -60,18 +60,7 @@
   width: 100%;
   min-height: 50px;
 }
-.oauth b {
-  font: 800 21px Arial;
-  background: conic-gradient(
-    from -45deg,
-    #4285f4 40%,
-    #34a853 40% 60%,
-    #fbbc05 60% 75%,
-    #ea4335 75%
-  );
-  color: transparent;
-  background-clip: text;
-}
+
 .divider {
   color: #877c72;
   display: flex;
@@ -805,4 +794,95 @@ html {
   to {
     opacity: 0;
   }
+}
+
+.destination {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 12px 0 22px;
+}
+.destination small {
+  color: #70665d;
+  line-height: 1.45;
+  font-size: 13px;
+}
+.destination small:empty {
+  display: none;
+}
+.destination .use-gps {
+  margin: 0;
+}
+.destination .pick-place,
+.pin-actions button:first-child {
+  border-radius: 10px;
+  background: #fff3eb;
+  color: #ad3511;
+  min-height: 44px;
+  padding: 10px 14px;
+  font-weight: 700;
+  justify-content: center;
+}
+.pin-actions,
+.place-search {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.place-search input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.place-search button {
+  background: var(--orange);
+  color: white;
+  border-radius: 10px;
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+}
+.place-option {
+  text-align: left;
+  font-size: 14px;
+  padding: 10px;
+  border-bottom: 1px solid #eee;
+}
+.place-option:hover {
+  background: #fff3eb;
+}
+.destination .drop-map {
+  height: clamp(245px, 37vh, 365px);
+  isolation: isolate;
+  z-index: 0;
+  border-radius: 12px;
+  background: #eef0e8;
+  overflow: hidden;
+}
+.drop-map a {
+  display: inline;
+}
+.drop-map .leaflet-control-zoom a {
+  display: block;
+}
+.drop-icon i {
+  display: block;
+  width: 28px;
+  height: 28px;
+  background: var(--orange);
+  border: 3px solid white;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  box-shadow: 0 3px 10px #3215;
+}
+.drop-icon i:after {
+  content: "";
+  display: block;
+  background: white;
+  width: 8px;
+  height: 8px;
+  margin: 7px;
+  border-radius: 50%;
 }

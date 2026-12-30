@@ -84,6 +84,20 @@ test("private routes send guests to login with their original destination", asyn
     assert.equal(dest.searchParams.get("next"), path);
   }
 });
+test("save destinations survive login and reject outside URLs", async () => {
+  const { safePath } = await import("../app/features/auth/paths.ts");
+  for (const [path, target] of [
+    ["/address?from=%2Fbuy", "/address?from=%2Fbuy"],
+    ["/profile?from=%2Fmenu", "/profile?from=%2Fmenu"],
+    ["/address?from=%2F%2Fevil.example", "/address"],
+  ]) {
+    const res = await fetch(base + path, { redirect: "manual" });
+    const dest = new URL(res.headers.get("location"), base);
+    assert.equal(dest.searchParams.get("next"), target);
+    assert.equal(safePath(target), target);
+  }
+  assert.equal(safePath("/profile?from=//evil.example"), "/profile");
+});
 test("session endpoint requires same-origin requests and rejects invalid credentials", async () => {
   const send = (origin, token) =>
     fetch(base + "/api/session", {
@@ -118,4 +132,21 @@ test("unmatched menu searches return an empty result", async () => {
   const result = await (await get("/api/menu?q=no-matching-dish")).json();
   assert.equal(result.total, 0);
   assert.deepEqual(result.items, []);
+});
+
+test("admin endpoints reject guest and forged credentials", async () => {
+  const r = await fetch(base + "/admin", { redirect: "manual" });
+  assert.equal(r.status, 307);
+  assert.equal(
+    new URL(r.headers.get("location"), base).searchParams.get("next"),
+    "/admin",
+  );
+  for (const authorization of ["", "Bearer invalid"]) {
+    const result = await fetch(base + "/api/admin", {
+      method: "POST",
+      headers: { authorization, "content-type": "application/json" },
+      body: JSON.stringify({ action: "load", admin: true }),
+    });
+    assert.equal(result.status, 401);
+  }
 });

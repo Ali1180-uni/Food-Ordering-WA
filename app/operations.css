@@ -1,0 +1,151 @@
+.ride-map {
+  height: clamp(260px, 42vh, 420px);
+  border-radius: 14px;
+  isolation: isolate;
+  z-index: 0;
+  background-color: #f6f2ea !important;
+  background-image:
+    linear-gradient(#ddd6c766 1px, transparent 1px),
+    linear-gradient(90deg, #ddd6c766 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+.ride-map a {
+  display: inline;
+}
+.ride-map .leaflet-control-zoom a {
+  display: block;
+}
+.route-bike,
+.route-end {
+  background: #25201e;
+  color: #fff;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 3px solid white;
+  box-shadow: 0 3px 10px #49240940;
+}
+.route-end {
+  background: var(--orange);
+}
+.route-bike {
+  transition: transform 1s linear;
+}
+.street-btn,
+.alerts button {
+  font-size: 14px;
+  padding: 12px 0;
+  text-align: left;
+}
+.notice {
+  position: fixed;
+  right: 16px;
+  top: 90px;
+  z-index: 120;
+  background: #271c17;
+  color: white;
+  padding: 16px;
+  border-radius: 12px;
+  max-width: calc(100vw - 32px);
+  box-shadow: 0 4px 25px #0002;
+}
+.alerts a {
+  font-size: 13px !important;
+  overflow-wrap: anywhere;
+}
+.store-banner {
+  background: #fff1e8;
+  color: #a33310;
+  font-weight: 700;
+  padding: 12px 5%;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.ops fieldset {
+  border: none;
+  margin: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+.ops-head,
+.ops-tabs,
+.ops form,
+.ops h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ops-head {
+  justify-content: space-between;
+}
+.ops button {
+  background: #fff3eb;
+  color: #9c320d;
+  font-weight: 700;
+  padding: 11px 15px;
+  border-radius: 9px;
+}
+.ops button[aria-pressed="true"],
+.ops form button {
+  background: #bd3d12;
+  color: white;
+}
+.ops form,
+.ops section {
+  border: 1px solid #ede4dd;
+  padding: 18px;
+  margin: 12px 0;
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.ops form {
+  align-items: end;
+}
+.ops form label {
+  flex: 1 1 100px;
+  font-size: 14px;
+}
+.ops form label:first-child {
+  flex-basis: 230px;
+}
+.ops input {
+  display: block;
+  margin: 6px 0 0;
+  width: 100%;
+  border: 1px solid #e6dbd4;
+  border-radius: 8px;
+  padding: 10px;
+}
+.ops input[type="checkbox"] {
+  height: 24px;
+  width: 24px;
+  accent-color: var(--orange);
+}
+.ops section button,
+.ops h2 {
+  margin-top: 12px;
+}
+.ops p {
+  margin: 12px 0;
+  color: #685851;
+}
+.ops small {
+  display: block;
+  margin: 8px 0;
+}
+@media (max-width: 520px) {
+  .ops button {
+    font-size: 14px;
+  }
+  .ops-tabs {
+    gap: 6px;
+  }
+  .ops form button {
+    width: 100%;
+    justify-content: center;
+  }
+  .ops h1 {
+    font-size: 32px;
+  }
+}
